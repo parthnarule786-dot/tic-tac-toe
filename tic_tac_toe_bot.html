@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tic‑Tac‑Toe with Bot (Single File)</title>
+  <style>
+    :root{--bg:#0f172a;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--win:#16a34a}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#071126 0%,#071127 60%),var(--bg);color:#e6eef6;display:grid;place-items:center;padding:32px}
+    .card{background:linear-gradient(180deg,#071428 0%,#071426 100%);padding:20px;border-radius:12px;box-shadow:0 6px 30px rgba(3,7,18,0.6);width:360px}
+    h1{margin:0;font-size:20px;text-align:center}
+    .meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:var(--muted);font-size:13px}
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+    .cell{aspect-ratio:1/1;background:linear-gradient(180deg,#021223,#05172a);display:flex;align-items:center;justify-content:center;font-size:46px;border-radius:8px;cursor:pointer;user-select:none;transition:transform .08s ease}
+    .cell:active{transform:scale(0.98)}
+    .cell.disabled{cursor:not-allowed;opacity:0.9}
+    .controls{display:flex;gap:8px;justify-content:center}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:#dbeafe;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .status{height:20px;text-align:center;margin-top:8px}
+    .highlight{color:var(--accent)}
+    .win{color:var(--win)}
+    footer{margin-top:12px;text-align:center;color:var(--muted);font-size:12px}
+    @media (max-width:420px){.card{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Tic‑Tac‑Toe — Play vs Bot</h1>
+    <div class="meta">
+      <div class="small">You: <strong>X</strong> &nbsp; • &nbsp; Bot: <strong>O</strong></div>
+      <div>
+        <label class="small">Difficulty</label>
+        <select id="difficulty">
+          <option value="hard">Hard (Unbeatable)</option>
+          <option value="medium">Medium</option>
+          <option value="easy">Easy</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="board" class="board" aria-label="Tic Tac Toe board"></div>
+
+    <div class="status" id="status"></div>
+
+    <div class="controls">
+      <button id="newBtn">New Game</button>
+      <button id="swapBtn">Swap Start (You / Bot)</button>
+    </div>
+
+    <footer>
+      Tip: click any empty cell to place X. Bot moves automatically.
+    </footer>
+  </div>
+
+  <script>
+    // Simple Tic‑Tac‑Toe with a bot (minimax for hard difficulty)
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const newBtn = document.getElementById('newBtn');
+    const swapBtn = document.getElementById('swapBtn');
+    const difficultySelect = document.getElementById('difficulty');
+
+    let board; // array of 9: 'X','O', or ''
+    let currentPlayer; // 'X' or 'O'
+    let human = 'X';
+    let bot = 'O';
+    let gameOver = false;
+    let humanStarts = true;
+
+    const winLines = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function init(){
+      board = Array(9).fill('');
+      boardEl.innerHTML = '';
+      for(let i=0;i<9;i++){
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.index = i;
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      }
+      gameOver = false;
+      currentPlayer = humanStarts ? human : bot;
+      statusEl.textContent = currentPlayer === human ? "Your turn" : "Bot thinking...";
+      if(currentPlayer === bot) setTimeout(botMove, 350);
+    }
+
+    function onCellClick(e){
+      if(gameOver) return;
+      const i = Number(e.currentTarget.dataset.index);
+      if(board[i]) return; // occupied
+      if(currentPlayer !== human) return; // not your turn
+      makeMove(i, human);
+      if(!gameOver) setTimeout(botMove, 250);
+    }
+
+    function makeMove(i, player){
+      board[i] = player;
+      renderBoard();
+      const winner = checkWinner(board);
+      if(winner){
+        gameOver = true;
+        if(winner === 'draw'){
+          statusEl.textContent = 'Draw!';
+          statusEl.className = 'status';
+        } else if(winner === human){
+          statusEl.textContent = 'You win!';
+          statusEl.className = 'status win';
+        } else {
+          statusEl.textContent = 'Bot wins!';
+          statusEl.className = 'status win';
+        }
+        highlightWinningLine(winner);
+        return;
+      }
+      currentPlayer = (player === 'X') ? 'O' : 'X';
+      statusEl.textContent = currentPlayer === human ? 'Your turn' : 'Bot thinking...';
+    }
+
+    function renderBoard(){
+      boardEl.childNodes.forEach((cell, idx) => {
+        cell.textContent = board[idx];
+        cell.classList.toggle('disabled', !!board[idx]);
+      });
+    }
+
+    function checkWinner(bd){
+      for(const line of winLines){
+        const [a,b,c] = line;
+        if(bd[a] && bd[a] === bd[b] && bd[a] === bd[c]) return bd[a];
+      }
+      if(bd.every(x=>x)) return 'draw';
+      return null;
+    }
+
+    function highlightWinningLine(winner){
+      if(winner === 'draw') return;
+      for(const line of winLines){
+        const [a,b,c] = line;
+        if(board[a] === winner && board[b] === winner && board[c] === winner){
+          [a,b,c].forEach(i => boardEl.childNodes[i].style.boxShadow = 'inset 0 0 0 3px rgba(22,163,74,0.12)');
+        }
+      }
+    }
+
+    // Bot logic
+    function botMove(){
+      if(gameOver) return;
+      const diff = difficultySelect.value;
+      let choice;
+      if(diff === 'easy'){
+        // random available
+        const avail = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+        choice = avail[Math.floor(Math.random()*avail.length)];
+      } else if(diff === 'medium'){
+        // mix of random and minimax
+        if(Math.random() < 0.5){
+          const avail = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+          choice = avail[Math.floor(Math.random()*avail.length)];
+        } else {
+          choice = bestMove(board, bot);
+        }
+      } else {
+        choice = bestMove(board, bot);
+      }
+      makeMove(choice, bot);
+    }
+
+    // Minimax algorithm (returns index)
+    function bestMove(bd, player){
+      // First, if center empty take it (fast heuristic)
+      if(!bd[4]) return 4;
+      const avail = bd.map((v,i)=>v?null:i).filter(v=>v!==null);
+      let bestScore = -Infinity;
+      let move = avail[0];
+      for(const i of avail){
+        const copy = bd.slice();
+        copy[i] = player;
+        const score = minimax(copy, false, player);
+        if(score > bestScore){
+          bestScore = score;
+          move = i;
+        }
+      }
+      return move;
+    }
+
+    function minimax(bd, isMaximizing, aiPlayer){
+      const humanPlayer = aiPlayer === 'X' ? 'O' : 'X';
+      const winner = checkWinner(bd);
+      if(winner){
+        if(winner === 'draw') return 0;
+        return winner === aiPlayer ? 10 : -10;
+      }
+      const avail = bd.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(isMaximizing){
+        let best = -Infinity;
+        for(const i of avail){
+          bd[i] = aiPlayer;
+          const val = minimax(bd, false, aiPlayer);
+          bd[i] = '';
+          best = Math.max(best, val);
+        }
+        return best - (9 - avail.length) * 0.1; // prefer quicker wins
+      } else {
+        let best = Infinity;
+        for(const i of avail){
+          bd[i] = humanPlayer;
+          const val = minimax(bd, true, aiPlayer);
+          bd[i] = '';
+          best = Math.min(best, val);
+        }
+        return best + (9 - avail.length) * 0.1; // prefer delaying losses
+      }
+    }
+
+    // Controls
+    newBtn.addEventListener('click', ()=>{
+      init();
+    });
+
+    swapBtn.addEventListener('click', ()=>{
+      humanStarts = !humanStarts;
+      human = humanStarts ? 'X' : 'O';
+      bot = human === 'X' ? 'O' : 'X';
+      init();
+    });
+
+    // Initialize first game
+    init();
+  </script>
+</body>
+</html>
